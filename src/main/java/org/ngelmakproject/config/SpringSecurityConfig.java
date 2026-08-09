@@ -80,4 +80,9 @@ public class SpringSecurityConfig {
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
+
+    public static void main(String[] args) {
+        var bcrypt = new BCryptPasswordEncoder();
+        System.out.println(bcrypt.encode("Faye123@!"));
+    }
 }

@@ -1,4 +1,4 @@
-package org.ngelmakproject.service;
+package org.ngelmakproject.security;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -98,5 +98,4 @@ public class RefreshTokenService {
                     refreshTokenRepository.save(rt);
                 });
     }
-
 }

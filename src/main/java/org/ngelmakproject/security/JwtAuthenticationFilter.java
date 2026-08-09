@@ -1,24 +1,24 @@
 package org.ngelmakproject.security;
 
 import java.io.IOException;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
-import java.util.stream.Collectors;
 
+import org.ngelmakproject.web.rest.dto.ErrorResponse;
+import org.ngelmakproject.web.rest.errors.TokenExpiredException;
+import org.ngelmakproject.web.rest.errors.UnauthorizedException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-import io.jsonwebtoken.Claims;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -33,83 +33,91 @@ import jakarta.servlet.http.HttpServletResponse;
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
-  private static final Logger log = LoggerFactory.getLogger(JwtAuthenticationFilter.class);
+    private static final Logger log = LoggerFactory.getLogger(JwtAuthenticationFilter.class);
 
-  private final JwtUtil jwtUtil;
-  private final RequestMatcher publicEndpointsMatcher;
+    private final JwtUtil jwtUtil;
+    private final RequestMatcher publicEndpointsMatcher;
+    private final ObjectMapper objectMapper;
 
-  public JwtAuthenticationFilter(JwtUtil jwtUtil, RequestMatcher publicEndpointsMatcher) {
-    this.jwtUtil = jwtUtil;
-    this.publicEndpointsMatcher = publicEndpointsMatcher;
-  }
+    public JwtAuthenticationFilter(JwtUtil jwtUtil, RequestMatcher publicEndpointsMatcher, ObjectMapper objectMapper) {
+        this.jwtUtil = jwtUtil;
+        this.publicEndpointsMatcher = publicEndpointsMatcher;
+        this.objectMapper = objectMapper;
 
-  @Override
-  protected boolean shouldNotFilter(HttpServletRequest request) {
-    return publicEndpointsMatcher.matches(request);
-  }
-
-  @Override
-  protected void doFilterInternal(HttpServletRequest request,
-      HttpServletResponse response,
-      FilterChain filterChain) throws ServletException, IOException {
-
-    log.debug("🔐 JWT filter triggered");
-
-    // Extract the Authorization header
-    String authHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
-    // If no token is provided, continue without authentication
-    if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-      filterChain.doFilter(request, response);
-      return;
     }
 
-    // Remove "Bearer " prefix to get the token
-    String token = authHeader.substring(7);
-
-    // Parse and validate the JWT token
-    Optional<Claims> optional = jwtUtil.tryParseClaims(token);
-    if (optional.isPresent()) {
-      String userId = optional.get().getSubject();
-      String login = optional.get().get("login", String.class);
-      String firstName = optional.get().get("firstName", String.class);
-      String lastName = optional.get().get("lastName", String.class);
-      String email = optional.get().get("email", String.class);
-      String authoritiesStr = optional.get().get("authorities", String.class);
-
-      log.debug("\n" +
-          "========< Gateway Auth Filter >=========\n" +
-          "User-Id          : {}\n" +
-          "User-Login       : {}\n" +
-          "User-First-Name  : {}\n" +
-          "User-Last-Name   : {}\n" +
-          "User-Email       : {}\n" +
-          "User-Authorities : {}\n" +
-          "========================================", userId, login, firstName, lastName, email, authoritiesStr);
-
-      // Extract authorities (roles) from custom claim
-      Set<String> roles = Arrays.stream(authoritiesStr.split(","))
-          .collect(Collectors.toSet());
-
-      List<SimpleGrantedAuthority> grantedAuthorities = roles.stream()
-          .map(SimpleGrantedAuthority::new)
-          .toList();
-
-      UserPrincipal principal = new UserPrincipal(Long.parseLong(userId), login, firstName, lastName, email,
-          roles);
-
-      // Create an Authentication object
-      Authentication authentication = new UsernamePasswordAuthenticationToken(
-          principal, null, grantedAuthorities);
-
-      // Inject the Authentication into Spring Security's context
-      SecurityContextHolder.getContext().setAuthentication(authentication);
-    } else {
-      // If token is invalid, respond with 401 Unauthorized
-      response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-      return;
+    /**
+     * Skip filter for public endpoints that don't require authentication.
+     */
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        return publicEndpointsMatcher.matches(request);
     }
 
-    // Continue the filter chain
-    filterChain.doFilter(request, response);
-  }
+    /**
+     * Validates JWT token and sets authentication in security context.
+     * Responds with appropriate error if token is invalid/expired.
+     */
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
+            FilterChain filterChain) throws ServletException, IOException {
+        try {
+            String token = extractBearerToken(request);
+            if (token != null) {
+                // Validate token and extract principal
+                UserPrincipal principal = jwtUtil.validateToken(token);
+                setAuthentication(principal);
+                log.debug("User authenticated: {}", principal.login());
+            }
+            filterChain.doFilter(request, response);
+        } catch (TokenExpiredException ex) {
+            sendError(response, "TOKEN_EXPIRED", "Your session has expired. Please log in again.");
+        } catch (UnauthorizedException ex) {
+            sendError(response, "UNAUTHORIZED", "Invalid credentials or token.");
+        } catch (Exception ex) {
+            log.error("Authentication failed", ex);
+            sendError(response, "AUTHENTICATION_ERROR", "Authentication failed. Please try again.");
+        }
+    }
+
+    /**
+     * Extracts JWT token from Authorization header.
+     * 
+     * @param request HTTP request
+     * @return JWT token or null if not present/invalid format
+     */
+    private String extractBearerToken(HttpServletRequest request) {
+        String header = request.getHeader(HttpHeaders.AUTHORIZATION);
+        // Token must start with "Bearer " prefix
+        return (header != null && header.startsWith("Bearer ")) ? header.substring(7) : null;
+    }
+
+    /**
+     * Creates authentication token and sets it in SecurityContext.
+     * 
+     * @param principal authenticated user principal
+     */
+    private void setAuthentication(UserPrincipal principal) {
+        // Convert string authorities to GrantedAuthority objects
+        var authorities = principal.authorities().stream()
+                .map(SimpleGrantedAuthority::new)
+                .toList();
+        var auth = new UsernamePasswordAuthenticationToken(principal, null, authorities);
+        SecurityContextHolder.getContext().setAuthentication(auth);
+    }
+
+    /**
+     * Sends standardized 401 error response.
+     * 
+     * @param response HTTP response
+     * @param code     error code identifier
+     * @param message  user-friendly error message
+     */
+    private void sendError(HttpServletResponse response, String code, String message)
+            throws IOException {
+        response.setStatus(HttpStatus.UNAUTHORIZED.value());
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        var error = new ErrorResponse(code, message, System.currentTimeMillis());
+        response.getWriter().write(objectMapper.writeValueAsString(error));
+    }
 }

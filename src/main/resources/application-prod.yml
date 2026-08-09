@@ -60,6 +60,10 @@ debug: false
 logging:
   level:
     root: INFO
+    "[com.zaxxer.hikari]": ERROR
+    "[com.zaxxer.hikari.HikariPool]": ERROR
+    "[com.zaxxer.hikari.pool.PoolBase]": ERROR
+    "[org.springframework.vault]": ERROR
 
 server:
   port: 37273

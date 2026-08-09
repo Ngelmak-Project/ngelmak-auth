@@ -14,6 +14,7 @@ import org.ngelmakproject.repository.ContactMessageRepository;
 import org.ngelmakproject.repository.UserRepository;
 import org.ngelmakproject.security.AuthoritiesConstants;
 import org.ngelmakproject.security.JwtUtil;
+import org.ngelmakproject.security.RefreshTokenService;
 import org.ngelmakproject.web.rest.dto.AuthenticationResponse;
 import org.ngelmakproject.web.rest.dto.LoginRequestDTO;
 import org.ngelmakproject.web.rest.dto.RegisterRequestDTO;
@@ -168,6 +169,16 @@ public class AuthenticateService {
                             String accessToken = jwtUtil.generateAccessToken(user);
                             return new AuthenticationResponse(user.getId(), accessToken, rt);
                         }));
+    }
+
+    /**
+     * Revokes a refresh token, preventing its further use.
+     *
+     * @param refreshToken the refresh token string to be revoked
+     */
+    public void revokeRefreshTokens(String refreshToken) {
+        log.debug("Revoking refresh token: {}", refreshToken);
+        refreshTokenService.revoke(refreshToken);
     }
 
     /**
