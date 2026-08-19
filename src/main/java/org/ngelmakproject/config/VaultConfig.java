@@ -1,5 +1,9 @@
 package org.ngelmakproject.config;
 
+import java.time.Duration;
+import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
+
 import javax.sql.DataSource;
 
 import org.slf4j.Logger;
@@ -27,7 +31,7 @@ import com.zaxxer.hikari.HikariDataSource;
 public class VaultConfig {
 
 	private static final Logger log = LoggerFactory.getLogger(VaultConfig.class);
-	private static final long ROTATION_THRESHOLD_SECONDS = 1800; // 30 minutes
+	private static final long ROTATION_THRESHOLD_SECONDS = Duration.ofHours(1).toSeconds();
 
 	private final Environment env;
 	private final String jwtSecretKey;
@@ -66,7 +70,7 @@ public class VaultConfig {
 				.build();
 
 		// Short + useful, but don't log secrets (password).
-		log.info(
+		log.debug(
 				"DataSource rebuilt: urlPresent={}, usernamePresent={}, username={}",
 				properties.getUrl() != null,
 				properties.getUsername() != null,
@@ -98,62 +102,83 @@ public class VaultConfig {
 	@Bean
 	public Object vaultDbRotationListener(SecretLeaseContainer leaseContainer, ApplicationContext context) {
 		final String leasePath = "database/creds/" + vaultDbRole;
-
 		log.debug("Vault DB rotation listener initialized for path '{}'.", leasePath);
 
+		// Track the currently active lease ID
+		final AtomicReference<String> revokedActiveLeaseId = new AtomicReference<>(null);
+
 		leaseContainer.addLeaseListener(event -> {
+			// Only handle events for our DB role path
 			if (!event.getSource().getPath().equals(leasePath)) {
 				return;
 			}
-			log.debug("Vault lease event received: type={}, mode={}",
+
+			String eventLeaseId = event.getLease() != null ? event.getLease().getLeaseId() : null;
+
+			log.debug("Vault lease event received: type={}, mode={}, leaseId={}",
 					event.getClass().getSimpleName(),
-					event.getSource().getMode());
+					event.getSource().getMode(),
+					eventLeaseId);
 
-			// Check TTL on each renewal and rotate if needed
-			if (event instanceof AfterSecretLeaseRenewedEvent) {
-				long ttlSeconds = event.getLease().getLeaseDuration().getSeconds();
+			switch (event) {
+				// Lease renewed (normal mode)
+				case AfterSecretLeaseRenewedEvent e -> {
+					if (Objects.equals(eventLeaseId, revokedActiveLeaseId.get())) {
+						log.debug("Ignoring renewal for old leaseId={}", eventLeaseId);
+						return;
+					}
 
-				log.debug("Lease renewed, TTL: {} seconds", ttlSeconds);
+					long ttlSeconds = e.getLease().getLeaseDuration().getSeconds();
+					log.debug("Lease renewed, TTL: {} seconds", ttlSeconds);
 
-				if (ttlSeconds < ROTATION_THRESHOLD_SECONDS) {
-					log.warn("TTL {} seconds is below threshold of {} seconds, initiating credential rotation",
-							ttlSeconds, ROTATION_THRESHOLD_SECONDS);
+					// Early rotation trigger
+					if (ttlSeconds < ROTATION_THRESHOLD_SECONDS) {
+						log.debug("TTL {} seconds is below threshold {}, initiating early rotation",
+								ttlSeconds, ROTATION_THRESHOLD_SECONDS);
+
+						// Update active lease ID to the NEW lease
+						revokedActiveLeaseId.set(eventLeaseId);
+						log.debug("Recore lease to revoke leaseId={} activated", eventLeaseId);
+						leaseContainer.requestRotatingSecret(leasePath);
+					}
+				}
+				// New credentials created (ROTATE mode)
+				case SecretLeaseCreatedEvent e when e.getSource().getMode() == RequestedSecret.Mode.ROTATE -> {
+					String username = (String) e.getSecrets().get("username");
+					String password = (String) e.getSecrets().get("password");
+
+					if (username == null || password == null) {
+						log.error("Rotated credentials incomplete, cannot apply to datasource");
+						return;
+					}
+
+					log.debug("Applying rotated database credentials for user: {}", username);
+
+					HikariDataSource ds = context.getBean(HikariDataSource.class);
+					ds.getHikariPoolMXBean().softEvictConnections();
+					ds.getHikariConfigMXBean().setUsername(username);
+					ds.getHikariConfigMXBean().setPassword(password);
+
+					log.debug("HikariDataSource updated, existing connections evicted");
+				}
+				// Lease expired (only act if it's the active lease)
+				case SecretLeaseExpiredEvent e -> {
+					if (Objects.equals(eventLeaseId, revokedActiveLeaseId.get())) {
+						log.debug("Ignoring expiration for old leaseId={}", eventLeaseId);
+						return;
+					}
+
+					log.warn("Active lease expired, requesting credential rotation");
 					leaseContainer.requestRotatingSecret(leasePath);
 				}
-			}
-
-			// Apply rotated credentials to the datasource
-			else if (event instanceof SecretLeaseCreatedEvent &&
-					event.getSource().getMode() == RequestedSecret.Mode.ROTATE) {
-				SecretLeaseCreatedEvent created = (SecretLeaseCreatedEvent) event;
-				String username = (String) created.getSecrets().get("username");
-				String password = (String) created.getSecrets().get("password");
-
-				if (username == null || password == null) {
-					log.error("Rotated credentials incomplete, cannot apply to datasource");
-					return;
+				// Vault error
+				case SecretLeaseErrorEvent e -> {
+					log.error("Vault error: {}", e.getException().getMessage(), e.getException());
 				}
 
-				log.debug("Applying rotated database credentials for user: {}", username);
-
-				HikariDataSource ds = context.getBean(HikariDataSource.class);
-				ds.getHikariPoolMXBean().softEvictConnections();
-				ds.getHikariConfigMXBean().setUsername(username);
-				ds.getHikariConfigMXBean().setPassword(password);
-
-				log.debug("HikariDataSource updated, existing connections evicted");
-			}
-
-			// Handle lease expiration fallback
-			else if (event instanceof SecretLeaseExpiredEvent) {
-				log.warn("Lease expired, requesting credential rotation");
-				leaseContainer.requestRotatingSecret(leasePath);
-			}
-
-			// Handle errors
-			else if (event instanceof SecretLeaseErrorEvent) {
-				SecretLeaseErrorEvent err = (SecretLeaseErrorEvent) event;
-				log.error("Vault error: {}", err.getException().getMessage(), err.getException());
+				default -> {
+					// No action for other event types
+				}
 			}
 		});
 
