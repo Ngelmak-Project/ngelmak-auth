@@ -138,7 +138,7 @@ public class VaultConfig {
 
 						// Update active lease ID to the NEW lease
 						revokedActiveLeaseId.set(eventLeaseId);
-						log.debug("Recore lease to revoke leaseId={} activated", eventLeaseId);
+						log.info("Recore lease to revoke leaseId={} activated", eventLeaseId);
 						leaseContainer.requestRotatingSecret(leasePath);
 					}
 				}
@@ -152,12 +152,12 @@ public class VaultConfig {
 						return;
 					}
 
-					log.debug("Applying rotated database credentials for user: {}", username);
+					log.info("Applying rotated database credentials for user: {}", username);
 
 					HikariDataSource ds = context.getBean(HikariDataSource.class);
-					ds.getHikariPoolMXBean().softEvictConnections();
 					ds.getHikariConfigMXBean().setUsername(username);
 					ds.getHikariConfigMXBean().setPassword(password);
+					ds.getHikariPoolMXBean().softEvictConnections();
 
 					log.debug("HikariDataSource updated, existing connections evicted");
 				}

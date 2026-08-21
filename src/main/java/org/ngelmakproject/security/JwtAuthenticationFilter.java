@@ -2,9 +2,9 @@ package org.ngelmakproject.security;
 
 import java.io.IOException;
 
+import org.ngelmakproject.security.exceptions.TokenExpiredException;
+import org.ngelmakproject.security.exceptions.UnauthorizedException;
 import org.ngelmakproject.web.rest.dto.ErrorResponse;
-import org.ngelmakproject.web.rest.errors.TokenExpiredException;
-import org.ngelmakproject.web.rest.errors.UnauthorizedException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;

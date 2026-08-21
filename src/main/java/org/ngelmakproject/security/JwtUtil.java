@@ -11,8 +11,8 @@ import javax.crypto.SecretKey;
 
 import org.ngelmakproject.domain.Authority;
 import org.ngelmakproject.domain.User;
-import org.ngelmakproject.web.rest.errors.TokenExpiredException;
-import org.ngelmakproject.web.rest.errors.UnauthorizedException;
+import org.ngelmakproject.security.exceptions.TokenExpiredException;
+import org.ngelmakproject.security.exceptions.UnauthorizedException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -66,9 +66,8 @@ public class JwtUtil {
 				.claim("email", user.getEmail())
 				.claim("authorities",
 						user.getAuthorities().stream().map(Authority::getName).collect(Collectors.joining(",")))
-				// .issuedAt(new Date(now)).expiration(Date.from(Instant.now().plus(24,
-				// ChronoUnit.HOURS)))
-				.issuedAt(new Date(now)).expiration(Date.from(Instant.now().plus(1, ChronoUnit.HOURS)))
+				.issuedAt(new Date(now)).expiration(Date.from(Instant.now().plus(24,
+						ChronoUnit.HOURS)))
 				.signWith(secretKey)
 				.compact();
 	}

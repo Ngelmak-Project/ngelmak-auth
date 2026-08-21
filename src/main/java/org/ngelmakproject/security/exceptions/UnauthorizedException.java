@@ -1,4 +1,4 @@
-package org.ngelmakproject.web.rest.errors;
+package org.ngelmakproject.security.exceptions;
 
 public class UnauthorizedException extends AuthenticationException {
     public UnauthorizedException(String message) {

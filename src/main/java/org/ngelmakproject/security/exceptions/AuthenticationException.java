@@ -1,4 +1,4 @@
-package org.ngelmakproject.web.rest.errors;
+package org.ngelmakproject.security.exceptions;
 
 public class AuthenticationException extends RuntimeException {
     public AuthenticationException(String message) {
