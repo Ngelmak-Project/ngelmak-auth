@@ -103,6 +103,7 @@ type EmailConfig struct {
 	SMTPHost       string
 	SMTPPort       int
 	SMTPUsername   string
+	SMTPPassword   string
 	SMTPRequireTLS bool
 
 	FromName      string

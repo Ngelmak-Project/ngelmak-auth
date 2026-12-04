@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"time"
 
 	"auth.ngelmak.org/config"
 	"auth.ngelmak.org/internal/infra/secrets"
@@ -33,12 +34,8 @@ type Database struct {
 	once sync.Once
 }
 
-// New creates the database instance immediately.
-// The connection is validated via Ping, but migrations run in the background.
-// The caller can use Wait() to block until migrations finish if needed.
-// New creates the database instance immediately.
-// The connection is validated via Ping, but migrations run in the background.
-// The caller can use Wait() to block until migrations finish if needed.
+// New creates the database instance and validates the connection with Ping.
+// Migrations run in the background; call Wait() to block until they finish.
 func New(ctx context.Context, cfg *config.AppConfig, store *secrets.Store) (*Database, error) {
 	base, err := pgx.ParseConfig(fmt.Sprintf(
 		"host=%s port=%d dbname=%s sslmode=%s TimeZone=%s search_path=%s",
@@ -63,34 +60,37 @@ func New(ctx context.Context, cfg *config.AppConfig, store *secrets.Store) (*Dat
 	}
 
 	d := &Database{
-		sql:       sqlDB,
-		gorm:      g,
+		sql:  sqlDB,
+		gorm: g,
+
 		ready:     make(chan struct{}),
-		migration: make(chan error),
 		done:      make(chan struct{}),
+		migration: make(chan error),
 	}
 
-	// Validate connection immediately
-	if err := d.sql.PingContext(ctx); err != nil {
-		_ = sqlDB.Close()
-		return nil, fmt.Errorf("db ping: %w", err)
+	logger.Log.Debug("db: validating connection")
+	if err := d.Ping(ctx); err != nil {
+		return nil, err
 	}
 	close(d.ready)
-	logger.Log.Debug("✅ DB: connection validated")
+	logger.Log.Info("db: connection validated")
 
-	// Run migrations in background
 	go d.runMigrations(ctx, cfg.Env == config.DEV)
 
 	return d, nil
 }
 
-func (d *Database) Start(ctx context.Context) error {
-	if err := d.sql.PingContext(ctx); err != nil {
+// Ping checks the connection, bounded by a 5-second timeout.
+func (d *Database) Ping(ctx context.Context) error {
+	pingCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+
+	if err := d.sql.PingContext(pingCtx); err != nil {
+		d.Stop(err)
 		return fmt.Errorf("db ping: %w", err)
 	}
 
-	logger.Log.Debug("✅ DB: new GORM connection validated successfully")
-
+	logger.Log.Debug("db: ping ok")
 	return nil
 }
 

@@ -30,7 +30,7 @@ func (d *Database) scheduleReindexing(forceMigration bool) error {
 		gocron.CronJob("0 4 * * 0", false),
 		gocron.NewTask(func() {
 			if err := d.reindexWithLock(); err != nil {
-				logger.Log.Error("Reindex failed", "error", err)
+				logger.Log.Error("Reindex failed: %v", err)
 			}
 		}),
 	)

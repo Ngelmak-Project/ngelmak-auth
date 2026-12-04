@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	"auth.ngelmak.org/config"
 	"auth.ngelmak.org/internal/infra/secrets"
@@ -51,8 +52,7 @@ type job struct {
 }
 
 type Mailer struct {
-	cfg      config.EmailConfig
-	smtpPass string
+	cfg config.EmailConfig
 
 	bundle           *i18n.Bundle
 	defaultLocalizer *i18n.Localizer
@@ -88,35 +88,64 @@ func New(ctx context.Context, cfg *config.AppConfig, store *secrets.Store) (*Mai
 		failed: make(chan struct{}),
 	}
 
-	// Start initialization in background
 	go func() {
-		// Fetch password from Vault
 		pass, err := store.KV(ctx, cfg.Email.SMTPPath, "noreply-password")
 		if err != nil {
 			logger.Log.Error("[EMAIL]: vault password fetch failed: %v", err)
 			close(mailer.failed)
 			return
 		}
-		mailer.smtpPass = pass
+		mailer.cfg.SMTPPassword = pass
 
-		// Start workers (templates, locale, dialer)
+		checkCtx, checkCancel := context.WithTimeout(mctx, 5*time.Second)
+		err = CheckSMTP(checkCtx, mailer.cfg)
+		checkCancel()
+		if err != nil {
+			logger.Log.Error("[EMAIL]: smtp check failed: %v", err)
+			close(mailer.failed)
+			return
+		}
+		logger.Log.Info("[EMAIL]: smtp reachable and authenticated")
+
 		if err := mailer.Start(mctx); err != nil {
 			logger.Log.Error("[EMAIL]: startup failed: %v", err)
 			close(mailer.failed)
 			return
 		}
 
-		// Mark as ready
 		close(mailer.ready)
 		logger.Log.Debug("[EMAIL]: ready (%d workers)", cfg.Email.Workers)
-
-		// Optional test mail (non-blocking)
-		go func() {
-			if err := mailer.SendTestMail(mctx); err != nil {
-				logger.Log.Error("[EMAIL]: test mail failed: %v", err)
-			}
-		}()
 	}()
+
+	// Start initialization in background
+	// go func() {
+	// 	// Fetch password from Vault
+	// 	pass, err := store.KV(ctx, cfg.Email.SMTPPath, "noreply-password")
+	// 	if err != nil {
+	// 		logger.Log.Error("[EMAIL]: vault password fetch failed: %v", err)
+	// 		close(mailer.failed)
+	// 		return
+	// 	}
+	// 	mailer.cfg.SMTPPassword = pass
+
+	// 	// Start workers (templates, locale, dialer)
+	// 	if err := mailer.Start(mctx); err != nil {
+	// 		logger.Log.Error("[EMAIL]: startup failed: %v", err)
+	// 		close(mailer.failed)
+	// 		return
+	// 	}
+
+	// 	// Mark as ready
+	// 	close(mailer.ready)
+	// 	logger.Log.Debug("[EMAIL]: ready (%d workers)", cfg.Email.Workers)
+
+	// 	// Optional test mail (non-blocking)
+	// 	go func() {
+	// 		if err := mailer.SendTestMail(mctx); err != nil {
+	// 			logger.Log.Error("[EMAIL]: test mail failed: %v", err)
+	// 		}
+	// 	}()
+	// }()
 
 	return mailer, nil
 }
@@ -304,7 +333,6 @@ func (m *Mailer) deliverWithin(ctx context.Context, j job) error {
 
 func (m *Mailer) deliver(j job) error {
 	msg := gomail.NewMessage()
-	logger.Log.Info(">>> From: %v - Name: %v", m.cfg.FromEmail, m.cfg.FromName)
 	msg.SetAddressHeader("From", m.cfg.FromEmail, m.cfg.FromName)
 	msg.SetHeader("To", j.to)
 	msg.SetHeader("Subject", j.subject)
@@ -315,10 +343,10 @@ func (m *Mailer) deliver(j job) error {
 		Host:     m.cfg.SMTPHost,
 		Port:     m.cfg.SMTPPort,
 		Username: m.cfg.SMTPUsername,
-		Password: m.smtpPass,
+		Password: m.cfg.SMTPPassword,
 		TLSConfig: &tls.Config{
-			ServerName: m.cfg.SMTPHost,
-			// InsecureSkipVerify: true,
+			ServerName:         m.cfg.SMTPHost,
+			InsecureSkipVerify: true,
 		},
 	}
 
