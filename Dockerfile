@@ -1,23 +1,25 @@
-FROM maven:3.9.9-eclipse-temurin-21 AS builder
+FROM golang:1.26-alpine AS build
+WORKDIR /src
 
-WORKDIR /ngelmak
+RUN apk add --no-cache git ca-certificates
 
-COPY pom.xml .
+COPY go.mod go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
 
-RUN mvn dependency:go-offline -B
+COPY . .
 
-COPY src ./src
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
+    go build -trimpath -ldflags="-s -w" -o /out/auth ./cmd/api
 
-RUN mvn clean package
+FROM scratch
+# COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+COPY --from=build /out/auth /auth
 
-FROM eclipse-temurin:21-jre-alpine AS runner
+EXPOSE 37273
 
-WORKDIR /ngelmak
-
-USER root
-RUN apk add --no-cache curl
 USER 1000:1000
 
-COPY --from=builder /ngelmak/target/ngelmak-auth-*.jar ./ngelmakapp.jar
 
-ENTRYPOINT ["java", "-jar", "ngelmakapp.jar"]
+ENTRYPOINT ["/auth"]

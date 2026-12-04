@@ -1,0 +1,18 @@
+{{t "email.moderation.greeting"}} {{if .FirstName}}{{.FirstName}}{{end}},
+
+{{t "email.moderation.intro"}} {{.ApplicationName}}.
+
+{{t "email.moderation.context"}}
+
+{{t "email.moderation.detailsTitle"}}
+{{t "email.moderation.contentType"}}: {{.ContentType}}
+{{t "email.moderation.reason"}}: {{.DecisionReason}}
+{{t "email.moderation.action"}}: {{.DecisionAction}}
+
+{{if .AdditionalNotes}}{{.AdditionalNotes}}
+
+{{end}}{{t "email.moderation.appeal"}}
+
+{{t "email.moderation.button"}}: {{.AppealURL}}
+
+{{t "email.moderation.thanks"}}

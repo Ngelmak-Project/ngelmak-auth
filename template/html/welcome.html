@@ -1,0 +1,24 @@
+<!-- emails/html/bodies/welcome.html -->
+
+{{define "content"}}
+<p>
+  {{t "email.welcome.greeting"}}
+  {{if .FirstName}}<strong>{{.FirstName}}</strong>{{end}},
+</p>
+
+<p>
+  {{t "email.welcome.intro1"}}
+  <strong>{{.ApplicationName}}</strong>
+  {{t "email.welcome.intro2"}}
+</p>
+
+<p>
+  {{t "email.welcome.explore"}}
+</p>
+
+<a href="{{.LoginURL}}" class="button">{{t "email.welcome.button"}}</a>
+
+<p style="margin-top: 30px">
+  {{t "email.welcome.thanks"}}
+</p>
+{{end}}

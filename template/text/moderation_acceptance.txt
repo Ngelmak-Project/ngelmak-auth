@@ -1,0 +1,18 @@
+{{t "email.moderation.acceptance.greeting"}} {{if .FirstName}}{{.FirstName}}{{end}},
+
+{{t "email.moderation.acceptance.intro"}} {{.ApplicationName}} {{t "email.moderation.acceptance.intro2"}}
+
+{{t "email.moderation.acceptance.appreciation"}}
+
+{{t "email.moderation.acceptance.infoTitle"}}
+{{t "email.moderation.acceptance.role"}}: {{t "email.moderation.acceptance.roleValue"}}
+{{t "email.moderation.acceptance.access"}}: {{t "email.moderation.acceptance.accessValue"}}
+{{t "email.moderation.acceptance.principles"}}: {{t "email.moderation.acceptance.principlesValue"}}
+
+{{if .AdditionalNotes}}{{.AdditionalNotes}}
+
+{{end}}{{t "email.moderation.acceptance.panelAccess"}}
+
+{{t "email.moderation.acceptance.button"}}: {{.ModerationPanelURL}}
+
+{{t "email.moderation.acceptance.thanks"}}

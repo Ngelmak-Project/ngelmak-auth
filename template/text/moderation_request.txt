@@ -1,0 +1,14 @@
+{{t "email.moderation.request.greeting"}} {{if .FirstName}}{{.FirstName}}{{end}},
+
+{{t "email.moderation.request.intro"}} {{.ApplicationName}}. {{t "email.moderation.request.thanks"}}
+
+{{t "email.moderation.request.review"}}
+
+{{t "email.moderation.request.stepsTitle"}}
+{{t "email.moderation.request.responseTime"}}: {{t "email.moderation.request.responseTimeValue"}}
+{{t "email.moderation.request.criteria"}}: {{t "email.moderation.request.criteriaValue"}}
+{{t "email.moderation.request.acceptance"}}: {{t "email.moderation.request.acceptanceValue"}}
+
+{{t "email.moderation.request.questions"}}
+
+{{t "email.moderation.request.thanksEnd"}}

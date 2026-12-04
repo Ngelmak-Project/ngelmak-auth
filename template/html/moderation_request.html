@@ -1,0 +1,42 @@
+{{define "content"}}
+<p>
+  {{t "email.moderation.request.greeting"}}
+  {{if .FirstName}}<strong>{{.FirstName}}</strong>{{end}},
+</p>
+
+<p>
+  {{t "email.moderation.request.intro"}}
+  <strong>{{.ApplicationName}}</strong>.
+  {{t "email.moderation.request.thanks"}}
+</p>
+
+<p>
+  {{t "email.moderation.request.review"}}
+</p>
+
+<div style="margin: 25px 0; padding: 18px; border-radius: 8px; background: #f5f7fb; border: 1px solid #e2e6ef;">
+  <h3 style="margin: 0 0 10px 0; font-size: 16px; font-weight: 600; color: #0d1b2a;">
+    {{t "email.moderation.request.stepsTitle"}}
+  </h3>
+
+  <p style="margin: 0; line-height: 1.6">
+    <strong>{{t "email.moderation.request.responseTime"}}</strong> {{t "email.moderation.request.responseTimeValue"}}
+  </p>
+
+  <p style="margin: 8px 0 0 0; line-height: 1.6">
+    <strong>{{t "email.moderation.request.criteria"}}</strong> {{t "email.moderation.request.criteriaValue"}}
+  </p>
+
+  <p style="margin: 8px 0 0 0; line-height: 1.6">
+    <strong>{{t "email.moderation.request.acceptance"}}</strong> {{t "email.moderation.request.acceptanceValue"}}
+  </p>
+</div>
+
+<p>
+  {{t "email.moderation.request.questions"}}
+</p>
+
+<p style="margin-top: 30px">
+  {{t "email.moderation.request.thanksEnd"}}
+</p>
+{{end}}

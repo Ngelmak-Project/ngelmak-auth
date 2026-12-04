@@ -1,0 +1,46 @@
+{{define "content"}}
+<p>
+  {{t "email.moderation.acceptance.greeting"}}
+  {{if .FirstName}}<strong>{{.FirstName}}</strong>{{end}},
+</p>
+
+<p>
+  {{t "email.moderation.acceptance.intro"}}
+  <strong>{{.ApplicationName}}</strong>
+  {{t "email.moderation.acceptance.intro2"}}
+</p>
+
+<p>
+  {{t "email.moderation.acceptance.appreciation"}}
+</p>
+
+<div style="margin: 25px 0; padding: 18px; border-radius: 8px; background: #f5f7fb; border: 1px solid #e2e6ef;">
+  <h3 style="margin: 0 0 10px 0; font-size: 16px; font-weight: 600; color: #0d1b2a;">
+    {{t "email.moderation.acceptance.infoTitle"}}
+  </h3>
+
+  <p style="margin: 0; line-height: 1.6">
+    <strong>{{t "email.moderation.acceptance.role"}}</strong> {{t "email.moderation.acceptance.roleValue"}}
+  </p>
+
+  <p style="margin: 8px 0 0 0; line-height: 1.6">
+    <strong>{{t "email.moderation.acceptance.access"}}</strong> {{t "email.moderation.acceptance.accessValue"}}
+  </p>
+
+  <p style="margin: 8px 0 0 0; line-height: 1.6">
+    <strong>{{t "email.moderation.acceptance.principles"}}</strong> {{t "email.moderation.acceptance.principlesValue"}}
+  </p>
+</div>
+
+{{if .AdditionalNotes}}<p>{{.AdditionalNotes}}</p>{{end}}
+
+<p>
+  {{t "email.moderation.acceptance.panelAccess"}}
+</p>
+
+<a href="{{.ModerationPanelURL}}" class="button" rel="noopener">{{t "email.moderation.acceptance.button"}}</a>
+
+<p style="margin-top: 30px">
+  {{t "email.moderation.acceptance.thanks"}}
+</p>
+{{end}}

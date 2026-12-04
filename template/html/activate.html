@@ -1,0 +1,28 @@
+{{define "content"}}
+<p>
+  {{t "email.activation.greeting"}}
+  {{if .FirstName}}<strong>{{.FirstName}}</strong>{{end}},
+</p>
+
+<p style="margin-top: 20px">
+  {{t "email.activation.username"}}
+  <strong>{{.Username}}</strong>
+</p>
+
+<p>
+  {{t "email.activation.intro"}}
+  <strong>{{.ApplicationName}}</strong>.
+  {{t "email.activation.action"}}
+</p>
+
+<a href="{{.ActivationURL}}" class="button">{{t "email.activation.button"}}</a>
+
+<p style="margin-top: 20px">
+  {{t "email.activation.copyLink"}}<br />
+  <a href="{{.ActivationURL}}" style="word-break: break-all">{{.ActivationURL}}</a>
+</p>
+
+<p style="margin-top: 30px">
+  {{t "email.activation.ignore"}}
+</p>
+{{end}}

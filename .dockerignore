@@ -1,0 +1,37 @@
+# VCS & metadata
+.git/
+.gitignore
+.dockerignore
+
+# Docs
+README.md
+LICENSE
+
+# Local env & secrets — never ship into the image
+.env
+.env.*
+migration/vault_secrets.txt
+
+# Build output / scratch
+bin/
+dist/
+out/
+tmp/
+*.exe
+*.test
+*.out
+coverage.out
+*.log
+
+# Editor / OS
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+
+# Compose / local infra
+docker-compose.yaml
+docker-compose.yml
+Makefile.local

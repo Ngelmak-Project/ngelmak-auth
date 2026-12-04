@@ -1,0 +1,12 @@
+{{t "email.activation.greeting"}} {{if .FirstName}}{{.FirstName}}{{end}},
+
+{{t "email.activation.username"}} {{.Username}}
+
+{{t "email.activation.intro"}} {{.ApplicationName}}. {{t "email.activation.action"}}
+
+{{t "email.activation.button"}}: {{.ActivationURL}}
+
+{{t "email.activation.copyLink"}}
+{{.ActivationURL}}
+
+{{t "email.activation.ignore"}}

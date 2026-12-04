@@ -1,0 +1,9 @@
+{{t "email.welcome.greeting"}} {{if .FirstName}}{{.FirstName}}{{end}},
+
+{{t "email.welcome.intro1"}} {{.ApplicationName}} {{t "email.welcome.intro2"}}
+
+{{t "email.welcome.explore"}}
+
+{{t "email.welcome.button"}}: {{.LoginURL}}
+
+{{t "email.welcome.thanks"}}
